@@ -1224,7 +1224,28 @@ const euro=v=>new Intl.NumberFormat('de-DE',{style:'currency',currency:'EUR'}).f
 function money(id){let s=$(id)?.textContent||'0';return parseFloat(s.replace(/[^\d,.-]/g,'').replace(/\./g,'').replace(',','.'))||0}
 function snap(){
   const costs={material:money('bMaterial'),power:money('bPower'),dep:money('bDep'),wear:money('bWear'),printer:money('bPrinter'),build:money('bBuild'),post:money('bPost'),license:money('bLicense'),other:money('bOther'),overhead:money('bOverhead'),self:money('bSelf'),markup:money('bMarkup'),sale:money('bSale')};
-  return {id:Date.now()+'-'+Math.random(),date:new Date().toLocaleDateString('de-DE'),customer:$('orderCustomer')?.value.trim()||'Ohne Kundenname',article:$('orderArticle')?.value.trim()||'Ohne Artikelname',qty:Math.max(1,parseInt($('orderQty')?.value||1)),note:$('orderNote')?.value.trim()||'',self:costs.self||money('self'),price:costs.sale||money('price'),status:'Offen',costs,filaments:Array.from(document.querySelectorAll('.filament-row')).map(r=>({g:r.querySelector('.fg')?.value||'',kg:r.querySelector('.fkg')?.value||'',note:r.querySelector('.fn')?.value||''}))};
+  const decimalHours=parseFloat(String($('decimalHours')?.value||'').replace(',','.'))||0;
+  const days=Math.max(0,parseInt($('days')?.value||0,10)||0);
+  const hours=Math.max(0,parseInt($('hours')?.value||0,10)||0);
+  const minutes=Math.max(0,parseInt($('minutes')?.value||0,10)||0);
+  const totalMinutes=Math.round((decimalHours>0?decimalHours:days*24+hours+minutes/60)*60);
+  const filaments=Array.from(document.querySelectorAll('.filament-row')).map(r=>({
+    g:r.querySelector('.fg')?.value||'',
+    kg:r.querySelector('.fkg')?.value||'',
+    note:r.querySelector('.fn')?.value||''
+  })).filter(f=>f.g!=='' || f.kg!=='' || f.note!=='');
+  const filamentGrams=filaments.reduce((sum,f)=>sum+(Math.max(0,parseFloat(String(f.g).replace(',','.')))||0),0);
+  const printer=window.get3DCalcSelectedPrinter?.();
+  return {
+    id:Date.now()+'-'+Math.random(),date:new Date().toLocaleDateString('de-DE'),
+    customer:$('orderCustomer')?.value.trim()||'Ohne Kundenname',
+    article:$('orderArticle')?.value.trim()||'Ohne Artikelname',
+    qty:Math.max(1,parseInt($('orderQty')?.value||1)),note:$('orderNote')?.value.trim()||'',
+    self:costs.self||money('self'),price:costs.sale||money('price'),status:'Offen',costs,
+    printTime:{totalMinutes,decimalHours:totalMinutes/60},
+    filamentGrams,filaments,
+    printerName:printer?.name||'Nicht angegeben'
+  };
 }
 function render(){
 const list=$('orderList');if(!list)return;const all=get(),data=filter==='all'?all:all.filter(o=>(o.status||'Offen')===filter);
@@ -1240,7 +1261,19 @@ return `<div class="order-item">
 <div><span class="order-status ${cls}">${esc(status)}</span></div>
 <div class="order-actions"><button type="button" data-a="detail" data-id="${esc(o.id)}">Details</button><button type="button" data-a="edit" data-id="${esc(o.id)}">Bearbeiten</button><button type="button" data-a="delete" data-id="${esc(o.id)}">🗑️</button></div>
 <div class="order-detail" id="detail-${esc(o.id)}">
-<div class="order-detail-grid"><div><span>Kunde</span><strong>${esc(o.customer)}</strong></div><div><span>Artikel</span><strong>${esc(o.article)}</strong></div><div><span>Anzahl</span><strong>${o.qty}</strong></div><div><span>Gewinn</span><strong class="${gain>=0?'profit-positive':'profit-negative'}">${euro(gain)}</strong></div></div>
+<div class="order-detail-grid">
+<div><span>Kunde</span><strong>${esc(o.customer)}</strong></div>
+<div><span>Artikel</span><strong>${esc(o.article)}</strong></div>
+<div><span>Anzahl</span><strong>${o.qty}</strong></div>
+<div><span>Drucker</span><strong>${esc(o.printerName||'Nicht gespeichert')}</strong></div>
+<div><span>Gesamte Druckzeit</span><strong>${o.printTime?`${Math.floor(o.printTime.totalMinutes/1440)} Tg. ${Math.floor((o.printTime.totalMinutes%1440)/60)} Std. ${o.printTime.totalMinutes%60} Min. (${(o.printTime.totalMinutes/60).toFixed(2).replace('.',',')} h)`:'Bei älteren Aufträgen nicht gespeichert'}</strong></div>
+<div><span>Filament gesamt</span><strong>${o.filamentGrams!==undefined?`${Number(o.filamentGrams).toLocaleString('de-DE',{maximumFractionDigits:1})} g`:'Bei älteren Aufträgen nicht gespeichert'}</strong></div>
+<div><span>Gewinn</span><strong class="${gain>=0?'profit-positive':'profit-negative'}">${euro(gain)}</strong></div>
+</div>
+${Array.isArray(o.filaments)&&o.filaments.length?`<div class="cost-detail"><div class="cost-detail-title">🧵 Verwendete Filamente</div>
+${o.filaments.map(f=>`<div class="cost-line"><span>${esc(f.note||'Filament')} · ${Number(f.g)||0} g · ${Number(f.kg)||0} €/kg</span><strong>${euro((Number(f.g)||0)*(Number(f.kg)||0)/1000)}</strong></div>`).join('')}
+<div class="cost-line"><span><strong>Gesamtgewicht</strong></span><strong>${Number(o.filamentGrams||o.filaments.reduce((s,f)=>s+(Number(f.g)||0),0)).toLocaleString('de-DE',{maximumFractionDigits:1})} g</strong></div>
+</div>`:''}
 <div class="cost-detail"><div class="cost-detail-title">⚙️ Kostenaufstellung</div>
 ${[['Material','material'],['Strom','power'],['Drucker-Abschreibung','dep'],['Verschleiß','wear'],['Druckerarbeit / Setup','printer'],['Konstruktion','build'],['Nachbearbeitung','post'],['Modelldatei / Lizenz','license'],['Sonstige Kosten','other'],['Betriebskosten','overhead'],['Selbstkosten','self'],['Aufschlag / Rabatt','markup'],['Verkaufspreis','sale']].map(x=>`<div class="cost-line"><span>${x[0]}</span><strong>${euro(c[x[1]])}</strong></div>`).join('')}
 </div>
