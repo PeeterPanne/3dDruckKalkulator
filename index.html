@@ -1216,7 +1216,7 @@ header h1{white-space:nowrap !important}
 </script>
 <script id="orders-clean-js">
 (function(){
-const KEY='3dcalc-orders-final'; let filter='all'; const $=id=>document.getElementById(id);
+const KEY='3dcalc-orders-final'; let filter='all', editingOrderId=null; const $=id=>document.getElementById(id);
 const get=()=>{try{let x=JSON.parse(localStorage.getItem(KEY)||'[]');return Array.isArray(x)?x:[]}catch(e){return[]}};
 const put=x=>localStorage.setItem(KEY,JSON.stringify(x));
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[c]));
@@ -1244,7 +1244,15 @@ function snap(){
     self:costs.self||money('self'),price:costs.sale||money('price'),status:'Offen',costs,
     printTime:{totalMinutes,decimalHours:totalMinutes/60},
     filamentGrams,filaments,
-    printerName:printer?.name||'Nicht angegeben'
+    printerName:printer?.name||'Nicht angegeben',
+    printerId:$('printerSelect')?.value||'',
+    calcInputs:{
+      days:$('days')?.value||'',hours:$('hours')?.value||'',minutes:$('minutes')?.value||'',
+      decimalHours:$('decimalHours')?.value||'',plates:$('plates')?.value||'',
+      file:$('file')?.value||'',extra:$('extra')?.value||'',design:$('design')?.value||'',finish:$('finish')?.value||'',
+      mode:document.querySelector('#modes button.active')?.dataset.v||'stranger',
+      markupInput:$('markupInput')?.value||'',multi:!!document.querySelector('#multiToggle.on')
+    }
   };
 }
 function render(){
@@ -1285,13 +1293,44 @@ ${o.note?`<div class="order-note"><strong>Notiz:</strong> ${esc(o.note)}</div>`:
 function view(v){$('calculatorView').style.display=v==='calc'?'block':'none';$('ordersView').style.display=v==='orders'?'block':'none';$('showCalculator')?.classList.toggle('active',v==='calc');$('showOrders')?.classList.toggle('active',v==='orders');if(v==='orders')render()}
 function init(){
 $('showCalculator')?.addEventListener('click',()=>view('calc'));$('showOrders')?.addEventListener('click',()=>view('orders'));
-$('saveOrder')?.addEventListener('click',function(){let d=get();d.push(snap());put(d);render();this.textContent='✓ Auftrag gespeichert';setTimeout(()=>this.textContent='💾 Auftrag speichern',1400)});
+$('saveOrder')?.addEventListener('click',function(){
+  let d=get(),fresh=snap();
+  if(editingOrderId){
+    const old=d.find(x=>x.id===editingOrderId);
+    if(old){fresh.id=old.id;fresh.date=old.date;fresh.status=old.status||'Offen';d=d.map(x=>x.id===editingOrderId?fresh:x);}
+    else d.push(fresh);
+    editingOrderId=null;this.textContent='✓ Änderungen gespeichert';
+  }else{d.push(fresh);this.textContent='✓ Auftrag gespeichert';}
+  put(d);render();
+  setTimeout(()=>this.textContent='💾 Auftrag speichern',1400);
+});
 $('orderFilters')?.addEventListener('click',e=>{let b=e.target.closest('button');if(!b)return;filter=b.dataset.filter||'all';document.querySelectorAll('.order-filter').forEach(x=>x.classList.toggle('active',x===b));render()});
 $('orderList')?.addEventListener('click',e=>{let b=e.target.closest('button');if(!b)return;let id=b.dataset.id,d=get(),o=d.find(x=>x.id===id);if(!o)return;
 if(b.dataset.a==='detail')$('detail-'+id)?.classList.toggle('open');
 else if(b.dataset.a==='delete'){put(d.filter(x=>x.id!==id));render()}
 else if(b.dataset.a==='status'){o.status=b.dataset.status;put(d);render()}
-else if(b.dataset.a==='edit'){$('orderCustomer').value=o.customer||'';$('orderArticle').value=o.article||'';$('orderQty').value=o.qty||1;$('orderNote').value=o.note||'';view('calc');window.scrollTo({top:0,behavior:'smooth'})}
+else if(b.dataset.a==='edit'){
+  editingOrderId=o.id;
+  $('orderCustomer').value=o.customer||'';$('orderArticle').value=o.article||'';$('orderQty').value=o.qty||1;$('orderNote').value=o.note||'';
+  const ci=o.calcInputs||{};
+  ['days','hours','minutes','decimalHours','plates','file','extra','design','finish'].forEach(id=>{if($(id))$(id).value=ci[id]??'';});
+  // Older saved orders did not contain raw time fields; rebuild the time from the saved total.
+  if(!o.calcInputs&&o.printTime?.totalMinutes!=null){const tm=Math.max(0,Number(o.printTime.totalMinutes)||0);$('days').value=Math.floor(tm/1440);$('hours').value=Math.floor((tm%1440)/60);$('minutes').value=tm%60;$('decimalHours').value='';}
+  const mode=ci.mode||'stranger';const modeButton=document.querySelector(`#modes button[data-v="${mode}"]`);if(modeButton)modeButton.click();
+  if(ci.markupInput!==undefined&&ci.markupInput!=='')$('markupInput').value=ci.markupInput;
+  const printerId=o.printerId||'';if(printerId&&$('printerSelect')){const opt=Array.from($('printerSelect').options).find(x=>x.value===printerId);if(opt){$('printerSelect').value=printerId;$('printerSelect').dispatchEvent(new Event('change',{bubbles:true}));}}
+  const savedRows=Array.isArray(o.filaments)&&o.filaments.length?o.filaments:[{g:'',kg:'',note:''}];
+  const multiWanted=ci.multi===true||savedRows.length>1;
+  const toggle=$('multiToggle');if(!!toggle?.classList.contains('on')!==multiWanted)toggle?.click();
+  const area=$('filamentArea');if(area){
+    // Add rows using the app's own button so each new row gets its calculation listeners.
+    let add=area.querySelector('.add-filament');
+    while(area.querySelectorAll('.filament-row').length<savedRows.length&&add){add.click();add=area.querySelector('.add-filament');}
+    Array.from(area.querySelectorAll('.filament-row')).forEach((r,i)=>{const f=savedRows[i]||{};[['.fg',f.g],['.fkg',f.kg],['.fn',f.note]].forEach(([sel,val])=>{const el=r.querySelector(sel);if(el){el.value=val??'';el.dispatchEvent(new Event('input',{bubbles:true}));}});});
+  }
+  ['days','hours','minutes','decimalHours','plates','file','extra','design','finish'].forEach(id=>$(id)?.dispatchEvent(new Event('input',{bubbles:true})));
+  $('saveOrder').textContent='Änderungen speichern';view('calc');window.scrollTo({top:0,behavior:'smooth'});
+}
 else if(b.dataset.a==='label'){window.dispatchEvent(new CustomEvent('open-order-label',{detail:o}))}
 else if(b.dataset.a==='share-order'){window.dispatchEvent(new CustomEvent('share-order-data',{detail:o}))}
 else if(b.dataset.a==='copy-order'){window.dispatchEvent(new CustomEvent('copy-order-data',{detail:o}))}});
