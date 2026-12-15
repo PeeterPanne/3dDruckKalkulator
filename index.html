@@ -693,15 +693,15 @@ header h1{white-space:nowrap !important}
   </div>
   <div class="grid" style="margin-top:17px">
     <div class="full"><label>🕒 Druckzeit</label><div class="timebox timebox-4">
-       <div><label style="font-size:11px">Tage</label><input id="days" type="number" value="0" min="0" step="1" inputmode="numeric"></div>
-       <div><label style="font-size:11px">Stunden</label><input id="hours" type="number" value="0" min="0" max="23" step="1" inputmode="numeric"></div>
-       <div><label style="font-size:11px">Minuten</label><input id="minutes" type="number" value="0" min="0" max="59" step="1" inputmode="numeric"></div>
+       <div><label style="font-size:11px">Tage</label><input id="days" type="number" value="" min="0" step="1" inputmode="numeric" placeholder="z. B. 1"></div>
+       <div><label style="font-size:11px">Stunden</label><input id="hours" type="number" value="" min="0" max="23" step="1" inputmode="numeric" placeholder="z. B. 8"></div>
+       <div><label style="font-size:11px">Minuten</label><input id="minutes" type="number" value="" min="0" max="59" step="1" inputmode="numeric" placeholder="z. B. 35"></div>
        <div><label style="font-size:11px">Zeit (h)</label><input id="decimalHours" type="number" value="" min="0" step="0.1" inputmode="decimal" placeholder="z. B. 34,9"></div>
      </div>
      <div id="decimalTimeHint" class="calc-live">Dezimalzeit ist auf 0 – Tage, Stunden und Minuten werden verwendet.</div></div>
-    <div><label>Druckplatten / Starts</label><input id="plates" type="number" value="0" min="0" step="1" inputmode="numeric"></div>
-    <div><label>Modelldatei / Lizenz (€)</label><input id="file" type="number" value="0" min="0" step="0.01" inputmode="decimal"></div>
-    <div class="full"><label>Sonstige Kosten (€)</label><input id="extra" type="number" value="0" min="0" step="0.01" inputmode="decimal"></div>
+    <div><label>Druckplatten / Starts</label><input id="plates" type="number" value="" min="0" step="1" inputmode="numeric" placeholder="z. B. 1"></div>
+    <div><label>Modelldatei / Lizenz (€)</label><input id="file" type="number" value="" min="0" step="0.01" inputmode="decimal" placeholder="z. B. 2,50"></div>
+    <div class="full"><label>Sonstige Kosten (€)</label><input id="extra" type="number" value="" min="0" step="0.01" inputmode="decimal" placeholder="z. B. 5,00"></div>
   </div>
 
   <div class="multi-head">
@@ -734,8 +734,8 @@ header h1{white-space:nowrap !important}
   <div class="hint">💡 Trage je Filament die Menge in Gramm und den Rollenpreis in €/kg ein. Bei Multi-Color kannst du für jede Farbe/Filamentart eine eigene Zeile anlegen.</div>
 </div>
 <div class="card"><div class="sectiontitle">Handarbeit</div><div class="grid">
-<div><label>Konstruktion (Std.)</label><input id="design" type="number" value="0" min="0" step="0.1" inputmode="decimal"></div>
-<div><label>Nachbearbeitung (Std.)</label><input id="finish" type="number" value="0" min="0" step="0.1" inputmode="decimal"></div>
+<div><label>Konstruktion (Std.)</label><input id="design" type="number" value="" min="0" step="0.1" inputmode="decimal" placeholder="z. B. 0,5"></div>
+<div><label>Nachbearbeitung (Std.)</label><input id="finish" type="number" value="" min="0" step="0.1" inputmode="decimal" placeholder="z. B. 0,25"></div>
 </div></div>
 
 <div class="card" id="breakdownCard">
@@ -1064,7 +1064,7 @@ header h1{white-space:nowrap !important}
     function initCalculatorState(){
       // Startzustand: nur die aktuellen Auftrags-/Kalkulatoreingaben zurücksetzen.
       // Die unter Einstellungen gespeicherten Kalkulationswerte bleiben vollständig unangetastet.
-      ['days','hours','minutes','plates','file','extra','design'].forEach(id=>{ if($(id)) $(id).value='0'; });
+      ['days','hours','minutes','plates','file','extra','design','finish'].forEach(id=>{ if($(id)) $(id).value=''; });
       if($('decimalHours')) $('decimalHours').value='';
       mode='stranger';
       document.querySelectorAll('#modes button').forEach(x=>x.classList.toggle('active',x.dataset.v==='stranger'));
@@ -1119,7 +1119,7 @@ header h1{white-space:nowrap !important}
     function resetCalculatorInputs(){
       // Nur die aktuellen Auftrags-/Kalkulatoreingaben zurücksetzen.
       // Die App bleibt geöffnet und alle Kalkulationswerte aus Einstellungen bleiben unverändert.
-      ['days','hours','minutes','plates','file','extra','design','finish'].forEach(id=>{ if($(id)) $(id).value='0'; });
+      ['days','hours','minutes','plates','file','extra','design','finish'].forEach(id=>{ if($(id)) $(id).value=''; });
       if($('decimalHours')) $('decimalHours').value='';
 
       // Die Auswahl „Für wen wird gedruckt?“ bleibt erhalten.
